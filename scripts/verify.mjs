@@ -6,7 +6,9 @@
  *   2. config 归一化对畸形输入健壮；
  *   3. enabled: false 时完全不注册；
  *   4. systemPrompt 服务缺失时优雅降级而不是抛错；
- *   5. disposer 精确回收段落（HMR / plugin remove 的安全前提）。
+ *   5. disposer 精确回收段落（HMR / plugin remove 的安全前提）；
+ *   6. DSH 0.3.0 适配：段落文本随 session.seq 每步变化 → 触发 systemUpdates 补发；
+ *      refreshEveryStep: false 退回静态文本；interpolate: false 与中文 replacement/retirement。
  *
  * 用法：node scripts/verify.mjs
  */
@@ -85,6 +87,10 @@ check('畸形 config 不会抛错', () => {
   assert.equal(resolveConfig({ enabled: 'yes' }).enabled, true)
   assert.equal(resolveConfig({ enabled: false }).enabled, false)
   assert.equal(resolveConfig({ language: '   ' }).language, '中文')
+  // refreshEveryStep 默认开启，只有显式 false 才关闭
+  assert.equal(resolveConfig({}).refreshEveryStep, true)
+  assert.equal(resolveConfig({ refreshEveryStep: 'no' }).refreshEveryStep, true)
+  assert.equal(resolveConfig({ refreshEveryStep: false }).refreshEveryStep, false)
 })
 
 check('reasoning 档的正文覆盖思考链、且不误伤代码', () => {
@@ -122,9 +128,54 @@ check('挂载后注册一条段落，名字与排序位稳定', () => {
   assert.equal(state.sections.length, 1)
   assert.equal(state.sections[0].name, SECTION_NAME)
   assert.equal(state.sections[0].order, SECTION_ORDER)
-  assert.equal(typeof state.sections[0].text, 'string')
-  // 850 必须落在策略段(≤800)与工具段(≥1000)之间
+  // 默认开启每步刷新，所以 text 是函数（由 assemble 传入 context）
+  assert.equal(typeof state.sections[0].text, 'function')
+  // 850 必须落在策略段(≤800)与文件引用(900)/工具段(≥1000)之间
   assert.ok(SECTION_ORDER > 800 && SECTION_ORDER < 1000)
+})
+
+check('段落文本随 session.seq 每步变化 —— 触发 DSH 0.3.0 的 systemUpdates 补发', () => {
+  const { ctx, state } = fakeContext()
+  apply(ctx, {})
+  const text = state.sections[0].text
+  const a = text({ session: { seq: 100 } })
+  const b = text({ session: { seq: 101 } })
+  assert.equal(typeof a, 'string')
+  assert.notEqual(a, b, '不同 seq 的文本必须不同，否则 0.3.0 不会补发 system 更新')
+  assert.match(a, /#100/)
+  assert.match(b, /#101/)
+  // 同一 seq 的重复组装（同一步内重试）文本相同，不产生多余更新
+  assert.equal(a, text({ session: { seq: 100 } }))
+  // 无 session 的组装（预览等）不能抛错，并得到稳定文本
+  assert.equal(text({}), text({}))
+  assert.equal(text(undefined), text(undefined))
+  assert.match(text({}), /#0/)
+})
+
+check('refreshEveryStep: false 退回静态段落（文本不随 seq 变化）', () => {
+  const { ctx, state } = fakeContext()
+  apply(ctx, { refreshEveryStep: false })
+  assert.equal(typeof state.sections[0].text, 'string')
+  assert.doesNotMatch(state.sections[0].text, /会话位置/)
+  // 与纯文本渲染一致
+  assert.equal(state.sections[0].text, sectionText(resolveConfig({ refreshEveryStep: false })))
+})
+
+check('0.3.0 段落声明：interpolate false、replacement / retirement 非空中文', () => {
+  const { ctx, state } = fakeContext()
+  apply(ctx, {})
+  const section = state.sections[0]
+  assert.equal(section.interpolate, false)
+  assert.equal(typeof section.replacement, 'string')
+  assert.equal(typeof section.retirement, 'string')
+  assert.ok(section.replacement.length > 0 && section.retirement.length > 0)
+  // 插值被禁用，所以 extraInstruction 里的花括号不会导致组装失败
+  assert.match(section.text({ session: { seq: 7 } }), /#7/)
+})
+
+check('extraInstruction 带花括号也不被当成变量（interpolate: false）', () => {
+  const text = sectionText(resolveConfig({ extraInstruction: '保留 {{字面量}} 原样' }))
+  assert.match(text, /\{\{字面量\}\}/)
 })
 
 check('enabled: false 时不注册任何段落', () => {

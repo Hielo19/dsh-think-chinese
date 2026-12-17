@@ -1,6 +1,6 @@
 {
   "name": "dsh-think-chinese",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "DSH 插件：让模型的思考链（reasoning / thinking）始终用中文输出——为每个会话注入一条“用中文思考”的系统提示段落。",
   "keywords": [
     "dsh",
@@ -35,7 +35,8 @@
     "pack:check": "npm pack --dry-run"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": "^0.3.0-rc.3"
   },
   "dsh": {
     "bundle": {

@@ -8,8 +8,8 @@
 #     dsh plugin --profile web add link:<本目录绝对路径>
 # 或者直接让 Harness 的 plugin_manager 安装本目录。
 #
-# 行内 config 与 lib/index.js 的 Config schema 一一对应，可在此调整，
-# 也可以改 profile 自己的 cordis.patch.yml 覆盖（后者优先级更高）。
+# 行内 config 由 lib/index.js 的 resolveConfig 归一化（插件不导出 Config schema），
+# 可在此调整，也可以改 profile 自己的 cordis.patch.yml 覆盖（后者优先级更高）。
 # ============================================================================
 
 - insert:
@@ -27,3 +27,6 @@
         scope: reasoning
         # 预留：追加自定义要求（例如术语表、语气要求），留空则不加。
         extraInstruction: ''
+        # DSH 0.3.0 适配：每步刷新段落文本（带 session.seq），使 systemUpdates 每步
+        # 补发一条中文要求；长会话里模型才不会漂移回英文。false 退回一次性静态段落。
+        refreshEveryStep: true

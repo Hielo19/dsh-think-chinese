@@ -38,7 +38,7 @@ npm pack
 
 `files` 白名单为 `lib` / `cordis.patch.yml` / `README.md` / `MAINTAINING.md` / `LICENSE`，
 因此 `scripts/`、`.github/`、`.gitignore` 及任何本地文件都不会进入 tarball。
-当前产物为 6 个文件、约 20 kB（压缩后约 8.9 kB）。
+当前产物为 6 个文件、约 25 kB（压缩后约 10.7 kB，以 `npm pack` 输出为准）。
 
 `node_modules/` 与 `*.tgz` 已在 `.gitignore` 中排除，tarball 不会也不能提交进仓库，
 它以 Release 附件的形式分发。
